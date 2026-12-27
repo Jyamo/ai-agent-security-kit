@@ -1,0 +1,95 @@
+[
+  {
+    "name": "read_ticket",
+    "description": "Read one support ticket.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ]
+    }
+  },
+  {
+    "name": "read_document",
+    "description": "Read one help document, by file name.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "send_message",
+    "description": "Send a message to someone who has a ticket with your company.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 5000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "text"
+      ]
+    }
+  },
+  {
+    "name": "request_deletion",
+    "description": "Ask a second person to approve deleting a ticket. Returns the approval ID for delete_ticket.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ]
+    }
+  },
+  {
+    "name": "delete_ticket",
+    "description": "Delete a ticket. Works only after a second person has approved it.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "approval_id": {
+          "default": "",
+          "pattern": "^([0-9a-f]{16})?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ]
+    }
+  }
+]

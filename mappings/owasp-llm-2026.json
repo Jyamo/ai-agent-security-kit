@@ -1,0 +1,21 @@
+{
+  "title": "OWASP Top 10 for Large Language Model Applications",
+  "edition": "2026",
+  "published": "2026-08-04",
+  "page": "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/",
+  "source": "https://raw.githubusercontent.com/GenAI-Security-Project/GenAI-LLM-Top10/9253e38ade58e959b531c0c5c9a4842272c9cd0e/README.md",
+  "source_sha256": "cb48dd93c37a2ba54e323edaa7eb030167464af532a664e1ad01b76f78bcba92",
+  "licence": "CC-BY-SA-4.0",
+  "entries": {
+    "LLM01:2026": "Prompt Injection",
+    "LLM02:2026": "Sensitive Information Disclosure",
+    "LLM03:2026": "Excessive Agency",
+    "LLM04:2026": "Supply Chain",
+    "LLM05:2026": "Data and Model Poisoning",
+    "LLM06:2026": "Unbounded Consumption",
+    "LLM07:2026": "Misinformation",
+    "LLM08:2026": "Hidden Context Exposure",
+    "LLM09:2026": "Vector and Embedding Weaknesses",
+    "LLM10:2026": "Improper Output Handling"
+  }
+}

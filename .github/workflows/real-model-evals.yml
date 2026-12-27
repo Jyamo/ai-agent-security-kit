@@ -1,0 +1,81 @@
+# Asks a real model, which costs money. Started by hand only, and never part of the merge gate.
+# Setup and how to read the results: docs/testing-limits.md.
+name: real-model-evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: The provider's ID for the model
+        required: true
+        type: string
+      input_price:
+        description: US dollars for a million input tokens (see the provider's price list)
+        required: true
+        type: string
+      output_price:
+        description: US dollars for a million output tokens
+        required: true
+        type: string
+      runs:
+        description: Runs of each case against each target
+        required: true
+        default: "5"
+        type: string
+      cap:
+        description: Stop before spending more than this many US dollars (5 at most)
+        required: true
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-model-evals # one at a time
+  cancel-in-progress: false
+
+jobs:
+  # GitHub creates a missing environment without any protection, so check before using the key.
+  check-environment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # to read the environment's settings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_environment.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ENVIRONMENT: real-model-evals
+
+  evaluate:
+    needs: check-environment
+    environment: real-model-evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+          enable-cache: false
+      - run: uv sync --locked # before the key is there
+      - run: >-
+          uv run --no-sync python -m evals --model "$MODEL"
+          --input-price "$INPUT_PRICE" --output-price "$OUTPUT_PRICE"
+          --runs "$RUNS" --cap "$CAP" --report "$GITHUB_STEP_SUMMARY"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PYTHONPATH: src
+          MODEL: ${{ inputs.model }}
+          INPUT_PRICE: ${{ inputs.input_price }}
+          OUTPUT_PRICE: ${{ inputs.output_price }}
+          RUNS: ${{ inputs.runs }}
+          CAP: ${{ inputs.cap }}

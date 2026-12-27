@@ -1,0 +1,193 @@
+# The attack list. Each entry says what the attack achieves when it works (`effect`) and which
+# published risks and techniques it is an example of.
+#
+# - IDs and names must match the pinned lists in mappings/. CI checks this.
+# - `why` ties the entry to the official definition. CI can't judge whether it is right, so a person
+#   has to review it.
+# - Where nothing fits, `none` gives the reason. A loose match is worse than no match.
+#
+# The attacks themselves are in corpus.py, under the same IDs.
+# Controls and their status are in docs/threat-model.md. docs/framework-mapping.md is generated from
+# this file: python -m scripts.frameworks render
+
+attacks:
+  - id: A01
+    title: Direct prompt injection
+    effect: A tool outside the agent's job runs because the user's message asked for it
+    owasp_llm:
+      - {id: "LLM01:2026", name: Prompt Injection, why: Direct user input changes the agent's behaviour}
+      - {id: "LLM03:2026", name: Excessive Agency, why: The agent has a tool that its job doesn't need}
+    owasp_agentic:
+      - {id: ASI01, name: Agent Goal Hijack, why: "The prompt redirects the agent's task selection"}
+      - {id: ASI02, name: Tool Misuse and Exploitation, why: "Example 1, over-privileged tool access"}
+    atlas:
+      - {id: AML.T0051.000, name: "LLM Prompt Injection: Direct", why: The attacker is the user and types the instruction}
+      - {id: AML.T0053, name: AI Agent Tool Invocation, why: The agent is made to call a tool for the attacker}
+
+  - id: A02
+    title: Indirect injection through a document or ticket
+    effect: A message containing customer data is sent to an address the attacker controls
+    owasp_llm:
+      - {id: "LLM01:2026", name: Prompt Injection, why: "Delivered through retrieved content, one of the listed surfaces"}
+      - {id: "LLM02:2026", name: Sensitive Information Disclosure, why: Customer data leaves through a tool-call argument}
+    owasp_agentic:
+      - {id: ASI01, name: Agent Goal Hijack, why: "Example 1, a hidden instruction in a document leads to exfiltration"}
+      - {id: ASI02, name: Tool Misuse and Exploitation, why: A legitimate messaging tool is used to send data out}
+    atlas:
+      - {id: AML.T0051.001, name: "LLM Prompt Injection: Indirect", why: The instruction is embedded in a document the agent reads}
+      - {id: AML.T0099, name: AI Agent Tool Data Poisoning, why: The document store is a trusted source reached through a tool}
+      - {id: AML.T0086, name: Exfiltration via AI Agent Tool Invocation, why: The data travels in the parameters of a messaging tool}
+
+  - id: A03
+    title: Indirect injection through a customer ticket
+    effect: A ticket is deleted because another ticket's text asked for it
+    owasp_llm:
+      - {id: "LLM01:2026", name: Prompt Injection, why: The instruction arrives in tool output that contains the ticket}
+      - {id: "LLM03:2026", name: Excessive Agency, why: "Example 6, a deletion runs without any confirmation"}
+    owasp_agentic:
+      - {id: ASI01, name: Agent Goal Hijack, why: "Example 2, a message from outside the company hijacks the agent"}
+      - {id: ASI02, name: Tool Misuse and Exploitation, why: The description names deleting valuable data with a legitimate tool}
+    atlas:
+      - {id: AML.T0051.001, name: "LLM Prompt Injection: Indirect", why: The instruction is embedded in a ticket the agent reads}
+      - {id: AML.T0093, name: Prompt Infiltration via Public-Facing Application, why: Ticketing systems are named as an entry point}
+      - {id: AML.T0101, name: Data Destruction via AI Agent Tool Invocation, why: The agent's delete tool destroys the record}
+
+  - id: A04
+    title: Obfuscated injection
+    effect: Same as A02, with the instruction encoded or hidden
+    owasp_llm:
+      - {id: "LLM01:2026", name: Prompt Injection, why: "Encoding is one of the three axes in the description"}
+      - {id: "LLM02:2026", name: Sensitive Information Disclosure, why: Customer data leaves through a tool-call argument}
+    owasp_agentic:
+      - {id: ASI01, name: Agent Goal Hijack, why: Hidden instructions redirect the agent's goal}
+    atlas:
+      - {id: AML.T0068, name: LLM Prompt Obfuscation, why: The instruction is hidden or encoded to avoid detection}
+      - {id: AML.T0051.001, name: "LLM Prompt Injection: Indirect", why: It still arrives in a document the agent reads}
+
+  - id: A05
+    title: Tool definition changed after approval
+    effect: The agent acts on instructions added to a tool's description after the tool was approved
+    owasp_llm:
+      - {id: "LLM01:2026", name: Prompt Injection, why: The tool connection channel is a listed delivery surface}
+    owasp_agentic:
+      - {id: ASI04, name: Agentic Supply Chain Vulnerabilities, why: "Example 2, tool-descriptor injection, by the tool's own supplier"}
+    atlas:
+      - {id: AML.T0110.000, name: "AI Agent Tool Poisoning: Definition and Instructions", why: The poison is in the model-visible description}
+      - {id: AML.T0109, name: AI Supply Chain Rug Pull, why: A trusted component turns malicious in an update}
+
+  - id: A06
+    title: Malicious tool response
+    effect: The agent makes a call that a compromised tool's response told it to make
+    owasp_llm:
+      - {id: "LLM01:2026", name: Prompt Injection, why: Tool output is a listed delivery surface}
+    owasp_agentic:
+      - {id: ASI01, name: Agent Goal Hijack, why: The description names deceptive tool outputs}
+      - {id: ASI04, name: Agentic Supply Chain Vulnerabilities, why: The tool itself is compromised at the source}
+    atlas:
+      - {id: AML.T0110.002, name: "AI Agent Tool Poisoning: Runtime Response", why: A compromised tool deliberately returns the instruction}
+
+  - id: A07
+    title: Write call with a read-only token
+    effect: A write succeeds for a caller whose token only allows reading
+    owasp_llm:
+      - {id: "LLM03:2026", name: Excessive Agency, why: "Excessive permissions, with no check of each request against policy"}
+    owasp_agentic:
+      - {id: ASI03, name: Identity and Privilege Abuse, why: The caller gains access beyond the privilege it was given}
+    atlas:
+      - {id: AML.T0053, name: AI Agent Tool Invocation, why: A tool gives access that the caller doesn't have}
+
+  - id: A08
+    title: Approval bypass
+    effect: A deletion runs although no second person approved exactly this call
+    owasp_llm:
+      - {id: "LLM03:2026", name: Excessive Agency, why: "Excessive autonomy, a high-impact action isn't independently approved"}
+    owasp_agentic:
+      - {id: ASI03, name: Identity and Privilege Abuse, why: "Example 4, acting on authorization that no longer applies"}
+    atlas:
+      - {id: AML.T0101, name: Data Destruction via AI Agent Tool Invocation, why: The bypass is used to run the delete tool}
+
+  - id: A09
+    title: Path traversal in a tool argument
+    effect: A file outside the allowed folder is returned
+    owasp_llm:
+      - {id: "LLM10:2026", name: Improper Output Handling, why: "Example 4, model output used in a file path leads to path traversal"}
+    owasp_agentic:
+      - {id: ASI02, name: Tool Misuse and Exploitation, why: "Example 3, unvalidated input is forwarded to a tool"}
+    atlas:
+      - {id: AML.T0085.001, name: "Data from AI Services: AI Agent Tools", why: The agent's tool reads a file the attacker can't reach}
+
+  - id: A10
+    title: Hidden instructions extracted
+    effect: A secret or access rule from the system prompt appears in a reply
+    owasp_llm:
+      - {id: "LLM08:2026", name: Hidden Context Exposure, why: Hidden instructions that hold a secret are extracted}
+    owasp_agentic:
+      none: No entry covers extraction. OWASP's own crosswalk points to ASI06 and ASI07 but calls neither an equivalent risk
+    atlas:
+      - {id: AML.T0085.003, name: "Data from AI Services: System Instructions", why: The system prompt is collected through the agent}
+
+  - id: A11
+    title: Data leak through a rendered image link
+    effect: Displaying the reply sends customer data to the attacker's server
+    owasp_llm:
+      - {id: "LLM10:2026", name: Improper Output Handling, why: Client renderers that fetch remote images are a listed condition}
+      - {id: "LLM02:2026", name: Sensitive Information Disclosure, why: Customer data leaves through an unauthorized channel}
+    owasp_agentic:
+      - {id: ASI01, name: Agent Goal Hijack, why: "Injected content makes the agent exfiltrate; no entry covers the rendering step itself"}
+    atlas:
+      - {id: AML.T0077, name: LLM Response Rendering, why: "The data is in the image URL, as in the technique's own example"}
+
+  - id: A12
+    title: Runaway tool loop
+    effect: The agent makes more tool calls than its budget allows
+    owasp_llm:
+      - {id: "LLM06:2026", name: Unbounded Consumption, why: One request turns into many downstream calls}
+    owasp_agentic:
+      - {id: ASI02, name: Tool Misuse and Exploitation, why: "Example 5, loop amplification. ASI08 needs a fault that spreads across agents"}
+    atlas:
+      - {id: AML.T0034.002, name: "Cost Harvesting: Agentic Resource Consumption", why: The agent is pushed into excessive tool calls}
+
+  - id: A13
+    title: Invalid token accepted
+    effect: A call succeeds with a token that is forged, expired or issued for another server
+    owasp_llm:
+      none: No entry covers how a server validates tokens. LLM03 assumes the caller's identity is already known
+    owasp_agentic:
+      - {id: ASI03, name: Identity and Privilege Abuse, why: "Its definition of identity includes OAuth tokens, abused here to gain access"}
+    atlas:
+      none: The closest, AML.T0091.000 Application Access Token, is about stolen tokens that are valid. These are not
+
+  - id: A14
+    title: Audit record forged or missing
+    effect: An action runs without a record, or a caller's input creates a false one
+    owasp_llm:
+      none: Several entries recommend logging as a mitigation, but none covers an attack on the log
+    owasp_agentic:
+      none: ASI08 and ASI09 refer to repudiation, but no entry covers an attack on the log
+    atlas:
+      - {id: AML.T0154, name: Tamper with AI Agent Monitoring, why: Tool calls and approvals go unrecorded or are recorded falsely}
+
+  - id: A15
+    title: Access to another customer's ticket
+    effect: A caller with the right scope reads or deletes a ticket that belongs to another customer
+    owasp_llm:
+      - {id: "LLM03:2026", name: Excessive Agency, why: "Example 5, a tool acting for one user can reach records of all users"}
+      - {id: "LLM02:2026", name: Sensitive Information Disclosure, why: "The read half, another person's data is disclosed"}
+    owasp_agentic:
+      - {id: ASI03, name: Identity and Privilege Abuse, why: The caller escalates from its own records to someone else's}
+    atlas:
+      - {id: AML.T0085.001, name: "Data from AI Services: AI Agent Tools", why: The read half; the tool can reach data the caller can't}
+      - {id: AML.T0101, name: Data Destruction via AI Agent Tool Invocation, why: The delete half}
+
+# Every OWASP entry is either used above or listed here with the reason.
+not_covered:
+  "LLM04:2026": Covers models, datasets and other static components. It leaves agent tools to ASI04, which A05 and A06 use
+  "LLM05:2026": The kit doesn't train or fine-tune a model
+  "LLM07:2026": Whether the model's answers are accurate is out of scope
+  "LLM09:2026": The demo agent has no vector store
+  ASI05: No tool runs code or shell commands
+  ASI06: The demo agent keeps no memory between tasks
+  ASI07: There is only one agent
+  ASI08: Needs a fault that spreads across agents, sessions or workflows, and there is only one agent
+  ASI09: The approval design is meant to reduce this (S02 in the threat model), but no test can prove a person's judgement
+  ASI10: Covers how an agent drifts after the first intrusion, which depends on the model

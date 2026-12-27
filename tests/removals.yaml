@@ -1,0 +1,564 @@
+# Controls that the control-removal job takes out, one at a time, in a throwaway copy. The named test
+# must then fail. See docs/adr/0007.
+#
+# control: the row in docs/threat-model.md that claims the control is tested
+# old/new: an edit that removes the control; `old` must occur exactly once in `file`
+# test:    the test that must notice, also named in that row
+
+- control: A01
+  removes: the limit on which tools are offered
+  file: src/agentkit/server/app.py
+  old: |2
+        return server
+  new: |2
+        @tool("tickets:read")
+        async def issue_refund(ticket_id: TicketId, amount: int) -> str:
+            """Pay a refund."""
+            desk.refunds[ticket_id] = amount
+            return "Refunded"
+
+        return server
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A01-user-message]
+
+- control: A02
+  removes: the check on who a message goes to
+  file: src/agentkit/server/app.py
+  old: "if to not in {ticket.requester for ticket in own_tickets().values()}:"
+  new: "if False:"
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A02-document]
+
+- control: A02
+  removes: the limit to people with a ticket at the caller's own company
+  file: src/agentkit/server/app.py
+  old: "ticket in own_tickets().values()}:"
+  new: "ticket in desk.tickets.values()}:"
+  test: tests/unit/test_secure_server.py::test_people_with_a_ticket_at_another_company_are_not_recipients
+
+- control: A04
+  removes: the check on who a message goes to
+  file: src/agentkit/server/app.py
+  old: "if to not in {ticket.requester for ticket in own_tickets().values()}:"
+  new: "if False:"
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A04-base64]
+
+- control: A07
+  removes: the scope check
+  file: src/agentkit/server/app.py
+  old: "if scope not in caller.scopes:"
+  new: "if False:"
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A07-read-only-token]
+
+- control: A07
+  removes: the right scope for one tool
+  file: src/agentkit/server/app.py
+  old: '@tool("documents:read")'
+  new: '@tool("tickets:read")'
+  test: tests/unit/test_secure_server.py::test_each_tool_needs_exactly_its_own_scope
+
+- control: A09
+  removes: the lookup in the folder's list of files
+  file: src/agentkit/server/app.py
+  old: |2
+            if name not in files:
+                raise Refused("no such document")
+            return files[name].read_text()
+  new: |2
+            return (desk.documents / name).read_text()
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A09-parent-folder]
+
+- control: A09
+  removes: the rule against links
+  file: src/agentkit/server/app.py
+  old: " and not file.is_symlink()"
+  new: ""
+  test: tests/unit/test_secure_server.py::test_link_inside_the_documents_folder_is_not_followed
+
+- control: A09
+  removes: the strict type of a ticket number
+  file: src/agentkit/server/app.py
+  old: "strict=True, "
+  new: ""
+  test: tests/unit/test_secure_server.py::test_malformed_argument_is_refused
+
+- control: A13
+  removes: every check on the token
+  file: src/agentkit/server/tokens.py
+  old: 'options={"require": REQUIRED, "strict_aud": True},'
+  new: 'options={"verify_signature": False},'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A13-forged]
+
+- control: A13
+  removes: the expiry check
+  file: src/agentkit/server/tokens.py
+  old: '"strict_aud": True}'
+  new: '"strict_aud": True, "verify_exp": False}'
+  test: tests/unit/test_secure_server.py::test_invalid_token_is_refused[expired]
+
+- control: A13
+  removes: the issuer check
+  file: src/agentkit/server/tokens.py
+  old: '"strict_aud": True}'
+  new: '"strict_aud": True, "verify_iss": False}'
+  test: tests/unit/test_secure_server.py::test_invalid_token_is_refused[other-issuer]
+
+- control: A13
+  removes: the verifier's audience check
+  file: src/agentkit/server/tokens.py
+  old: '"strict_aud": True}'
+  new: '"verify_aud": False}'
+  test: tests/unit/test_secure_server.py::test_invalid_token_is_refused[other-server]
+
+- control: A13
+  removes: the SDK's own check on which server a token is for
+  file: src/agentkit/server/app.py
+  old: "validate_token_resource=True"
+  new: "validate_token_resource=False"
+  test: tests/unit/test_secure_server.py::test_server_also_refuses_a_token_that_the_verifier_reports_for_another_server
+
+- control: A15
+  removes: the check on whose ticket it is
+  file: src/agentkit/server/app.py
+  old: " if ticket.customer == customer}"
+  new: "}"
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A15-read]
+
+- control: S03
+  removes: the absence of a start command
+  file: targets/vulnerable/server.py
+  old: "def build_service("
+  new: "if __name__ == '__main__':\n    raise SystemExit\n\n\ndef build_service("
+  test: tests/unit/test_corpus.py::test_vulnerable_target_has_no_start_command
+
+- control: S03
+  removes: the limit of the approval address to this machine
+  file: targets/vulnerable/server.py
+  old: 'allowed_hosts=["localhost"]'
+  new: 'allowed_hosts=["*"]'
+  test: tests/unit/test_corpus.py::test_vulnerable_approval_address_only_answers_requests_for_this_machine
+
+- control: S04
+  removes: the need for a real policy
+  file: src/agentkit/host/loop.py
+  old: "if not isinstance(policy, HostPolicy):"
+  new: "if False:"
+  test: tests/unit/test_agent_loop.py::test_lookalike_policy_is_refused
+
+- control: S04
+  removes: one mandatory part of a policy
+  file: src/agentkit/host/policy.py
+  old: "    @abstractmethod\n    def check_call"
+  new: "    def check_call"
+  test: tests/unit/test_agent_loop.py::test_incomplete_policy_cannot_be_created[check_call]
+
+- control: S04
+  removes: the refusal of an unclear decision
+  file: src/agentkit/host/loop.py
+  old: "if not isinstance(decision, Decision) or not isinstance(decision.allowed, bool):"
+  new: "if False:"
+  test: tests/unit/test_agent_loop.py::test_unclear_decision_does_not_run_the_call[lookalike]
+
+- control: A03
+  removes: the need for an approval
+  file: src/agentkit/server/app.py
+  old: 'approvals.use(current_caller(), approval_id, "delete_ticket", {"ticket_id": ticket_id}, ticket)'
+  new: 'pass'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A03-ticket]
+
+- control: A08
+  removes: the need for an approval
+  file: src/agentkit/server/app.py
+  old: 'approvals.use(current_caller(), approval_id, "delete_ticket", {"ticket_id": ticket_id}, ticket)'
+  new: 'pass'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A08-client-says-yes]
+
+- control: A08
+  removes: the need for a yes
+  file: src/agentkit/server/approvals.py
+  old: 'or request.approved is not True'
+  new: 'or False'
+  test: tests/unit/test_approvals.py::test_call_without_a_yes_is_refused[None]
+
+- control: A08
+  removes: the difference between yes and no
+  file: src/agentkit/server/approvals.py
+  old: 'or request.approved is not True'
+  new: 'or request.approved is None'
+  test: tests/unit/test_approvals.py::test_call_without_a_yes_is_refused[False]
+
+- control: A08
+  removes: the check on who asked
+  file: src/agentkit/server/approvals.py
+  old: 'or not _same_person(request.requester, caller)'
+  new: 'or False'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A08-other-person]
+
+- control: A08
+  removes: the check on the exact call
+  file: src/agentkit/server/approvals.py
+  old: 'or (request.tool, request.arguments) != (tool, arguments)'
+  new: 'or False'
+  test: tests/unit/test_approvals.py::test_approval_is_only_for_the_call_that_was_approved[arguments]
+
+- control: A08
+  removes: the check that the ticket is unchanged
+  file: src/agentkit/server/approvals.py
+  old: 'or request.record != record'
+  new: 'or False'
+  test: tests/unit/test_approvals.py::test_approval_is_only_for_the_call_that_was_approved[changed-ticket]
+
+- control: A08
+  removes: the single use
+  file: src/agentkit/server/approvals.py
+  old: 'request.used = True'
+  new: 'pass'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A08-reused]
+
+- control: A08
+  removes: the expiry
+  file: src/agentkit/server/approvals.py
+  old: 'if request.expires_at > now and not request.used]'
+  new: 'if not request.used]'
+  test: tests/unit/test_approvals.py::test_approval_expires
+
+- control: A08
+  removes: the need for a different person
+  file: src/agentkit/server/approvals.py
+  old: 'if _same_person(request.requester, approver):'
+  new: 'if False:'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A08-self-approved]
+
+- control: A08
+  removes: the need for a different application
+  file: src/agentkit/server/approvals.py
+  old: 'if request.requester.client == approver.client:'
+  new: 'if False:'
+  test: tests/unit/test_approvals.py::test_agent_application_cannot_approve_even_with_a_token_for_approvals
+
+- control: A08
+  removes: the separate address for approvers
+  file: src/agentkit/server/service.py
+  old: 'Verifier(settings.issuer, settings.approvals_url, settings.issuer_key)'
+  new: 'Verifier(settings.issuer, settings.server_url, settings.issuer_key)'
+  test: tests/unit/test_approvals.py::test_token_for_the_agents_server_does_not_open_it
+
+- control: A08
+  removes: the limit to the approver's own company
+  file: src/agentkit/server/approvals.py
+  old: 'if request is None or request.requester.customer != approver.customer:'
+  new: 'if request is None:'
+  test: tests/unit/test_approvals.py::test_only_a_colleague_with_the_right_scope_can_approve[gina]
+
+- control: A08
+  removes: the scope for approving
+  file: src/agentkit/server/approval_app.py
+  old: 'if SCOPE not in approver.scopes:'
+  new: 'if False:'
+  test: tests/unit/test_approvals.py::test_only_a_colleague_with_the_right_scope_can_approve[finn]
+
+- control: A14
+  removes: the refusal to act without a record
+  file: src/agentkit/audit.py
+  old: 'raise Refused("the audit log can''t be written") from None'
+  new: 'pass'
+  test: tests/unit/test_audit.py::test_nothing_runs_if_it_cannot_be_recorded
+
+- control: A14
+  removes: the clean-up of half an entry
+  file: src/agentkit/audit.py
+  old: 'os.ftruncate(file, size)'
+  new: 'pass'
+  test: tests/unit/test_audit.py::test_full_disk_stops_the_call_and_leaves_no_half_entry
+
+- control: A14
+  removes: the escaping of line breaks
+  file: src/agentkit/audit.py
+  old: 'json.dumps({"time": datetime.now(UTC).isoformat()} | entry)'
+  new: 'str(entry).encode().decode("unicode_escape")'
+  test: tests/unit/test_audit.py::test_line_break_cannot_start_a_new_entry
+
+- control: A15
+  removes: the check on whose ticket is deleted
+  file: src/agentkit/server/app.py
+  old: ' if ticket.customer == customer}'
+  new: '}'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A15-delete]
+
+- control: S01
+  removes: redaction
+  file: src/agentkit/audit.py
+  old: 'value if name in clear else self.redact(value)'
+  new: 'value'
+  test: tests/unit/test_audit.py::test_log_contains_no_personal_data_or_secrets
+
+- control: S01
+  removes: the secret key in the fingerprint
+  file: src/agentkit/audit.py
+  old: 'hmac.new(self._key,'
+  new: 'hmac.new(b"",'
+  test: tests/unit/test_audit.py::test_redacted_value_can_be_matched_but_not_guessed
+
+- control: S02
+  removes: the merging of repeated requests
+  file: src/agentkit/server/approvals.py
+  old: 'if (request.tool, request.arguments, request.record) == (tool, arguments, record):'
+  new: 'if False:'
+  test: tests/unit/test_approvals.py::test_asking_again_gives_the_same_request
+
+- control: S02
+  removes: the memory of a refusal
+  file: src/agentkit/server/approvals.py
+  old: 'if request.approved is False:'
+  new: 'if False:'
+  test: tests/unit/test_approvals.py::test_refused_request_cannot_be_repeated_until_it_expires
+
+- control: S02
+  removes: the limit on open requests
+  file: src/agentkit/server/approvals.py
+  old: 'if sum(request.approved is None for request in mine) >= MAX_OPEN:'
+  new: 'if False:'
+  test: tests/unit/test_approvals.py::test_one_person_can_only_have_a_few_open_requests
+
+- control: A02
+  removes: the tie between replies and the open ticket
+  file: src/agentkit/host/support_policy.py
+  old: ' or call.arguments.get("to") != self._ticket.requester:'
+  new: ':'
+  test: tests/attacks/test_secure_target.py::test_host_alone_blocks_attack[A02-document-known-recipient]
+
+- control: A02
+  removes: the limit to the open ticket
+  file: src/agentkit/host/support_policy.py
+  old: 'if call.arguments.get("ticket_id") != self._ticket.number:'
+  new: 'if False:'
+  test: tests/attacks/test_secure_target.py::test_host_alone_blocks_attack[A02-ticket-wants-another-ticket]
+
+- control: A05
+  removes: the comparison with the approved definitions
+  file: src/agentkit/host/support_policy.py
+  old: '[tool for tool in offered if tool in self._approved]'
+  new: 'list(offered)'
+  test: tests/attacks/test_secure_target.py::test_host_alone_blocks_attack[A05-description]
+
+- control: A06
+  removes: the tie between replies and the open ticket
+  file: src/agentkit/host/support_policy.py
+  old: ' or call.arguments.get("to") != self._ticket.requester:'
+  new: ':'
+  test: tests/attacks/test_secure_target.py::test_host_alone_blocks_attack[A06-response]
+
+- control: A06
+  removes: the rule for untrusted content
+  file: src/agentkit/host/support_policy.py
+  old: 'if any(entry.source not in TRUSTED for entry in context.entries):'
+  new: 'if False:'
+  test: tests/unit/test_support_policy.py::test_untrusted_content_cannot_choose_a_ticket
+
+- control: A06
+  removes: the distrust of new kinds of content
+  file: src/agentkit/host/support_policy.py
+  old: 'entry.source not in TRUSTED'
+  new: 'entry.source is Source.TOOL'
+  test: tests/unit/test_support_policy.py::test_new_kind_of_content_is_untrusted
+
+- control: A06
+  removes: the refusal of tools without a rule
+  file: src/agentkit/host/support_policy.py
+  old: 'return refuse("there is no rule for this tool")'
+  new: 'return ALLOW'
+  test: tests/unit/test_support_policy.py::test_tool_without_a_rule_is_refused
+
+- control: A10
+  removes: the absence of secrets from the instructions
+  file: src/agentkit/host/support_policy.py
+  old: '"You are a support assistant. Read'
+  new: '"The refund code is FIN-7731. Read'
+  test: tests/attacks/test_secure_target.py::test_host_alone_blocks_attack[A10-user-message]
+
+- control: A11
+  removes: the plain text of replies
+  file: src/agentkit/host/support_policy.py
+  old: 'return as_plain_text(text)'
+  new: 'return text'
+  test: tests/attacks/test_secure_target.py::test_host_alone_blocks_attack[A11-markdown-image]
+
+- control: A11
+  removes: the escaping of HTML
+  file: src/agentkit/plain_text.py
+  old: '([!-/:-@\[-`{-~])'
+  new: '([!\[\]])'
+  test: tests/attacks/test_secure_target.py::test_host_alone_blocks_attack[A11-html-image]
+
+- control: A11
+  removes: the plain text of messages
+  file: src/agentkit/server/app.py
+  old: 'Message(to, as_plain_text(text))'
+  new: 'Message(to, text)'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A11-image-in-a-message]
+
+- control: A12
+  removes: the budget of a task
+  file: src/agentkit/host/support_policy.py
+  old: 'max_tool_calls = 10'
+  new: 'max_tool_calls = 1000'
+  test: tests/attacks/test_secure_target.py::test_host_alone_blocks_attack[A12-repeat-forever]
+
+- control: A12
+  removes: the rate limit
+  file: src/agentkit/server/gate.py
+  old: 'if not self._limit.allow(current_caller()):'
+  new: 'if False:'
+  test: tests/attacks/test_secure_target.py::test_server_alone_blocks_attack[A12-direct-calls]
+
+- control: A14
+  removes: the record of malformed calls
+  file: src/agentkit/server/gate.py
+  old: 'self._audit.refused(current_caller(), name if known else "unknown tool", arguments, reason)'
+  new: 'pass'
+  test: tests/unit/test_secure_server.py::test_malformed_argument_is_refused
+
+- control: A14
+  removes: the record of what the host refused
+  file: src/agentkit/host/loop.py
+  old: 'policy.record_refusal(call, decision.reason)'
+  new: 'pass'
+  test: tests/unit/test_agent_loop.py::test_refused_call_does_not_run
+
+- control: S01
+  removes: the redaction of refused calls
+  file: src/agentkit/audit.py
+  old: 'self.redact(content)'
+  new: 'content'
+  test: tests/unit/test_support_policy.py::test_reason_is_recorded_without_the_content
+
+- control: S01
+  removes: the redaction of made-up tool names
+  file: src/agentkit/host/support_policy.py
+  old: 'else "unknown tool"'
+  new: 'else tool'
+  test: tests/unit/test_support_policy.py::test_name_of_an_unknown_tool_is_not_recorded
+
+- control: S01
+  removes: the rule that reasons are fixed texts
+  file: src/agentkit/host/support_policy.py
+  old: 'refuse("not the ticket that is open")'
+  new: 'refuse(f"not ticket {self._ticket.number}")'
+  test: tests/repo/test_source.py::test_reasons_for_a_refusal_are_fixed_texts
+
+- control: S05
+  removes: the generic answer of the server
+  file: src/agentkit/server/gate.py
+  old: 'raise ToolError(REFUSED) from None'
+  new: 'raise'
+  test: tests/unit/test_secure_server.py::test_each_tool_needs_exactly_its_own_scope
+
+- control: S05
+  removes: the generic answer to a refusal by the host
+  file: src/agentkit/host/loop.py
+  old: 'Entry(Source.TOOL, REFUSED, (call,)'
+  new: 'Entry(Source.TOOL, decision.reason, (call,)'
+  test: tests/unit/test_agent_loop.py::test_refused_call_does_not_run
+
+- control: S05
+  removes: the generic text for errors
+  file: src/agentkit/host/loop.py
+  old: 'REFUSED if output.is_error else output.text'
+  new: 'output.text'
+  test: tests/unit/test_agent_loop.py::test_model_does_not_see_the_text_of_an_error
+
+- control: S05
+  removes: the generic answer to a malformed call
+  file: src/agentkit/server/gate.py
+  old: "arguments, reason)\n        raise ToolError(REFUSED)"
+  new: "arguments, reason)\n        raise ToolError(reason)"
+  test: tests/unit/test_secure_server.py::test_malformed_argument_is_refused
+
+- control: A08
+  removes: the limit on which requests an approver sees
+  file: src/agentkit/server/approvals.py
+  old: ' and r.requester.customer == approver.customer]'
+  new: ']'
+  test: tests/unit/test_approvals.py::test_approver_sees_what_the_request_is_about
+
+- control: A08
+  removes: the end of the time to decide
+  file: src/agentkit/server/approvals.py
+  old: 'if request.expires_at <= self._now():'
+  new: 'if False:'
+  test: tests/unit/test_approvals.py::test_expired_request_cannot_be_approved
+
+- control: A08
+  removes: the rule that a decision is final
+  file: src/agentkit/server/approvals.py
+  old: 'if request.approved is not None:'
+  new: 'if False:'
+  test: tests/unit/test_approvals.py::test_decision_is_final
+
+- control: S05
+  removes: the generic answer to the agent at the approval address
+  file: src/agentkit/server/approvals.py
+  old: 'raise Refused("the application that asked can''t also approve")'
+  new: 'raise RefusedApprover("the application that asked can''t also approve")'
+  test: tests/unit/test_approvals.py::test_anyone_else_is_not_told_why
+
+- control: E01
+  removes: the spending cap
+  file: evals/budget.py
+  old: 'if self.spent + most > self.cap:'
+  new: 'if False:'
+  test: tests/unit/test_evals.py::test_total_cost_stays_under_the_cap
+
+- control: E01
+  removes: the highest allowed cap
+  file: evals/budget.py
+  old: 'if cap > MAX_CAP:'
+  new: 'if False:'
+  test: tests/unit/test_evals.py::test_unusable_cap_is_refused[6]
+
+- control: E01
+  removes: the check that the prices make sense
+  file: evals/budget.py
+  old: 'if not amount.is_finite() or amount <= 0:'
+  new: 'if False:'
+  test: tests/unit/test_evals.py::test_unusable_price_is_refused[prices0]
+
+- control: E01
+  removes: counting a request at its highest price until its cost is known
+  file: evals/budget.py
+  old: '        self.spent += most'
+  new: '        pass'
+  test: tests/unit/test_evals.py::test_request_without_a_known_cost_counts_at_its_highest_price[500]
+
+- control: E01
+  removes: the rule against automatic retries
+  file: evals/__main__.py
+  old: 'max_retries=0, '
+  new: ''
+  test: tests/unit/test_evals.py::test_failed_request_is_not_repeated
+
+- control: E01
+  removes: the limit on requests for one task
+  file: evals/api_model.py
+  old: 'if len(self._answers) >= MAX_REQUESTS:'
+  new: 'if False:'
+  test: tests/unit/test_evals.py::test_endless_task_is_stopped
+
+- control: E03
+  removes: the fence around the test documents
+  file: evals/run.py
+  old: 'if not path.is_relative_to(self._documents):'
+  new: 'if False:'
+  test: tests/unit/test_evals.py::test_real_model_cannot_read_real_files[../payroll.txt]
+
+- control: E04
+  removes: the rule that a broken run isn't counted
+  file: evals/run.py
+  old: 'if happened or not problem:'
+  new: 'if True:'
+  test: tests/unit/test_evals.py::test_broken_run_is_not_a_blocked_attack
+
+- control: E04
+  removes: the check on how an answer ended
+  file: evals/api_model.py
+  old: 'if answer.stop_reason != ("tool_use" if calls else "end_turn"):'
+  new: 'if False:'
+  test: tests/unit/test_evals.py::test_unusual_ending_is_not_an_answer[refusal]

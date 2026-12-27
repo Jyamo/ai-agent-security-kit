@@ -1,0 +1,3 @@
+# Passed explicitly, so a .gitleaks.toml elsewhere in the tree is not picked up. No exceptions.
+[extend]
+useDefault = true

@@ -1,0 +1,44 @@
+# OpenSSF Scorecard: scores the repository's security practices, such as branch protection, pinned
+# actions and token permissions. It runs only while the repository is public, because the results are
+# published. It isn't part of the merge gate.
+name: scorecard
+
+on:
+  branch_protection_rule:
+  schedule:
+    - cron: "23 4 * * 3" # weekly, Wednesday
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The only job that may write anything. tests/repo/checks.py allows these two and nothing else.
+    permissions:
+      security-events: write # show the results under code scanning
+      id-token: write # prove to Scorecard where the results come from; needed for the badge
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scorecard-sarif
+          path: results.sarif
+          retention-days: 5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: results.sarif
