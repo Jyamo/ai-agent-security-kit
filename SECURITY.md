@@ -2,8 +2,9 @@
 
 ## Report a problem
 
-Use **Security → Report a vulnerability** in this repository. The report stays private. Please don't open a
-public issue, and don't include real secrets or personal data.
+[Report it privately](https://github.com/Jyamo/ai-agent-security-kit/security/advisories/new) (**Security →
+Report a vulnerability** in this repository). The report stays private. Please don't open a public issue, and
+don't include real secrets or personal data.
 
 Describe what you did, what happened and what you expected. A failing test is the most useful report.
 
