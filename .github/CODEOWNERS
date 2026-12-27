@@ -1,5 +1,5 @@
-# Every change should be reviewed by the owner. GitHub only enforces this when branch protection
-# requires code-owner review (see docs/threat-model.md, row R07).
+# Every change should be reviewed by the owner. GitHub doesn't enforce this, because the ruleset for
+# main doesn't require a review (see docs/REPO_SETTINGS.md, and row R07 in docs/threat-model.md).
 *                 @Jyamo
 
 # Paths that decide what counts as proof are listed explicitly, so the intent survives if more
