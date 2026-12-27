@@ -68,7 +68,7 @@ some.
 | Each call is recorded before it runs, or it doesn't run | A14: an action leaves no trace, or a log entry is forged | [ADR 0009](docs/adr/0009-audit-before-acting-and-redact-by-default.md) | [`test_nothing_runs_if_it_cannot_be_recorded`](tests/unit/test_audit.py) |
 
 The [threat model](docs/threat-model.md) has all of them, and says what is tested, what is only built and what is
-only described.
+out of scope.
 
 ## See it
 
@@ -104,7 +104,7 @@ uv run --locked python -m scripts.control_removal
   and ISO/IEC 42001.
 - [Threat model](docs/threat-model.md): each threat, its control, and whether CI proves it.
 - [What the tests can't show](docs/testing-limits.md), and how to measure a real model.
-- [Repository settings](docs/REPO_SETTINGS.md): the merge rules and security features to switch on.
+- [Repository settings](docs/REPO_SETTINGS.md): the merge rules and security features, and what they don't enforce.
 - [Framework mapping](docs/framework-mapping.md): how the attacks relate to the OWASP LLM Top 10,
   the OWASP Agentic Top 10 and MITRE ATLAS.
 - [Architecture decision records](docs/adr/README.md): what was decided, what else was considered,
@@ -140,6 +140,11 @@ Nothing here should be believed because of who wrote it. The claims marked as te
 change. For the agent's controls, CI also takes each one out and requires a test to fail
 ([ADR 0007](docs/adr/0007-prove-controls-by-removing-them.md)). The repository contains no independent human
 audit or penetration test.
+
+## Honest labels
+
+Built from scratch on personal time with open-source tools. Not affiliated with, or derived from, any employer's
+systems or code.
 
 ## Lessons learned
 

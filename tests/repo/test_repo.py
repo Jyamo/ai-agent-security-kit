@@ -306,8 +306,8 @@ def test_threat_model_claims_are_backed():
 @pytest.mark.parametrize(
     "old, new, message",
     [
-        ("| Documented only |", "| Mostly done |", "unknown status"),
-        ("| Documented only |", "| Implemented and tested |", "names no test"),
+        ("| Implemented, not yet exercised |", "| Mostly done |", "unknown status"),
+        ("| Implemented, not yet exercised | None", "| Implemented and tested | None", "names no test"),
         ("::test_unpinned_action_is_caught", "::test_that_does_not_exist", "no such test"),
         ("tests/repo/test_repo.py::", "tests/repo/missing.py::", "no such test"),
         ("| A02 |", "| A01 |", "duplicate ID"),
